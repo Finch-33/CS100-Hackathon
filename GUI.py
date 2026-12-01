@@ -31,6 +31,10 @@ def saveUsername():
     f.write(username)
 
 
+def checkIfDone():
+    check_solved()
+
+
 #Top menu buttons
 menu = tk.Menu(root)
 root.config(menu=menu)
