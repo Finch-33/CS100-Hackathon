@@ -18,5 +18,3 @@ def runProcessBlocking ():
             for i in processBlockList:
                 if (p.info['name'] == i):
                     p.terminate()
-
-runProcessBlocking()
