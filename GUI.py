@@ -19,7 +19,7 @@ def changeUserWindow():
 
 
 #Function to start app blocking until daily is completed
-def startButton():
+#def startButton():
 
 # Top menu buttons
 menu = tk.Menu(root)
