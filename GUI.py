@@ -11,7 +11,7 @@ from api import check_solved
 root = tk.Tk()
 root.geometry("660x480")
 root.title("LeetCode or DIE")
-
+root.resizable(False, False)
 filepath = os.path.dirname(os.path.abspath(__file__))
 global username
 username = tk.StringVar()
@@ -19,8 +19,13 @@ username = tk.StringVar()
 #Function to open window for changing username
 def changeUserWindow():
     userWindow = tk.Toplevel(root)
-    userWindow.geometry("300x100")
+    userWindow.resizable(False, False)
+    userWindow.geometry(f"300x100+{root.winfo_x()+180}+{root.winfo_y()+190}")
+    userWindow.transient(root)  # Keep the user window on top of the main window
+    userWindow.lift() #Bring the user window to the front
+    userWindow.grab_set()  # Block interaction with the main window until the user window is closed\
     userWindow.title("Login")
+    
     userLabel = tk.Label(userWindow, text="Enter LeetCode Username:").pack()
     userEntry = tk.Entry(userWindow, textvariable=username).pack()
     userSaveButton = tk.Button(
