@@ -77,7 +77,7 @@ def readUsername():
         with open(filepath + "/userInfo.json", "r") as f:
             data = json.load(f)
             username.set(data.get("username", ""))
-    except FileNotFoundError:
+    except (FileNotFoundError, json.JSONDecodeError):
         username.set("")
        
 def checkIfDone():
