@@ -2,20 +2,15 @@ import psutil
 import json
 import os
 
-def runProcessBlocking ():
-    filepath = os.path.dirname(os.path.abspath(__file__))
-    print(filepath + "/process_blocklist.json")
+def runProcessBlocking():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "process_blocklist.json")
+    with open(path) as f:
+        blocked = {n.lower() for n in json.load(f)["blocked_processes"]}
 
-    with open(filepath + "/process_blocklist.json", "r") as f:
-        data = json.load(f);
-
-    processBlockList = data["blocked_processes"]
-
-
-
-    for p in psutil.process_iter(['pid', 'name']):
-        if p.info['name'] in processBlockList:
-            #print(f"finding process: {p.info['name']} (PID: {p.info['pid']})")
-            for i in processBlockList:
-                if (p.info['name'] == i):
-                    p.terminate()
+    for p in psutil.process_iter(['name']):
+        name = p.info['name']
+        if name and name.lower() in blocked:
+            try:
+                p.terminate()
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass

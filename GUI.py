@@ -5,7 +5,8 @@ from tkinter import PhotoImage
 from process_blocking import runProcessBlocking
 from api import check_solved
 
-
+BLOCKER_INTERVAL = 3000  # Interval in milliseconds for checking blocked processes
+STATUS_CHECK_INTERVAL = 30000  # Interval in milliseconds for checking daily problem status
 
 #Main window
 root = tk.Tk()
@@ -16,7 +17,15 @@ filepath = os.path.dirname(os.path.abspath(__file__))
 global username
 username = tk.StringVar()
 
-#Function to open window for changing username
+# Process blocking stuff
+# Start off so the daily check happens first
+blockBannedProcesses = tk.BooleanVar(value=False) # For some reason I can't comprehend, you need to do this or you can't set the boolean to true inside a function because for some reason python creates a new local variable instead of just modifying the global one!!! Why the hell does it work like that??? 
+
+def startBlocker():
+    blockBannedProcesses.set(True)
+def stopBlocker():
+    blockBannedProcesses.set(False)
+
 def changeUserWindow():
     userWindow = tk.Toplevel(root)
     userWindow.resizable(False, False)
@@ -26,50 +35,43 @@ def changeUserWindow():
     userWindow.grab_set()  # Block interaction with the main window until the user window is closed\
     userWindow.title("Login")
     
-    userLabel = tk.Label(userWindow, text="Enter LeetCode Username:").pack()
-    userEntry = tk.Entry(userWindow, textvariable=username).pack()
-    userSaveButton = tk.Button(
+    tk.Label(userWindow, text="Enter LeetCode Username:").pack()
+    tk.Entry(userWindow, textvariable=username).pack()
+    tk.Button(
             userWindow,
             text="Save",
             command=lambda: [saveUsername(), userWindow.destroy()]
         ).pack()
-
-# Process blocking stuff
-blockBannedProcesses = tk.BooleanVar(value=True) # For some reason I can't comprehend, you need to do this or you can't set the boolean to true inside a function because for some reason python creates a new local variable instead of just modifying the global one!!! Why the hell does it work like that??? 
-
-def startBlocker():
-    blockBannedProcesses.set(True)
-def stopBlocker():
-    blockBannedProcesses.set(False)
-
-# Temporary Debug buttons. Can be deleted once I get everything working.
-blockerStart = tk.Button(root, text="Start Blocker", command=startBlocker).pack()
-blockerStop = tk.Button(root, text="Stop Blocker", command=stopBlocker).pack()
-
-#Process blocking loop
-def blockerLoop ():
-
-    if (blockBannedProcesses.get()):
-        runProcessBlocking()
-    print("Internal Loop")
-
-    root.after(3000, blockerLoop)
-
-#Saves username to a json file
-def saveUsername():
-    with open(filepath + "/userInfo.json", "w") as f:
-        json.dump({"username": username.get()}, f, indent=4)
-    print(f"Saved username: {username.get()}")
-
-    blockerLoop() # Starts the process blocker loop. Does NOT enable process blocking, as that is determined by blockBannedProcesses
-    checkIfDone()  # Refresh the status after saving the username
-
+    
 #Top menu buttons
 menu = tk.Menu(root)
 root.config(menu=menu)
-startButton = menu.add_command(label="Start", command = runProcessBlocking)
+#Button to change user
 userButton = menu.add_command(label="User", command = changeUserWindow)
 
+#Saves username to a json file
+def saveUsername():
+    username.set(username.get().strip())
+    with open(filepath + "/userInfo.json", "w") as f:
+        json.dump({"username": username.get()}, f, indent=4)
+    print(f"Saved username: {username.get()}")
+    refreshStatus()
+
+def readUsername():
+    try:
+        with open(filepath + "/userInfo.json", "r") as f:
+            data = json.load(f)
+            username.set(data.get("username", ""))
+    except (FileNotFoundError, json.JSONDecodeError):
+        username.set("")
+
+def blockerLoop():
+    try:
+        if blockBannedProcesses.get():
+            runProcessBlocking()
+    except Exception as e:
+        print(f"Blocker error: {e}")
+    root.after(BLOCKER_INTERVAL, blockerLoop)
 
 #Top Label
 dailyLabel = tk.Label(root, text="Daily Problem Completed?", font=("Arial", 24, "bold"))
@@ -138,61 +140,50 @@ addAppEntry = tk.Entry(root)
 addAppEntry.pack()
 addAppButton = tk.Button(root, text="Add", command=addDataToBlockerFile).pack()
 
+def applyResult(result):
+    if "err" in result:
+        # API/network failure: leave the blocker in whatever state it was in.
+        dailyLabel.config(text=f"Error: {result['err']}", fg="orange")
+        return
 
+    solved, daily, debug_info = result["ok"]
+    if solved:
+        stopBlocker()
+        dailyLabel.config(text=f"✓ Completed: {daily['title']}", fg="green")
+        emojiLabel.config(image=happyImg)
+        emojiLabel.image = happyImg
+    else:
+        startBlocker()   # re-arm blocking (e.g. after the daily rolls over)
+        dailyLabel.config(text=f"✗ Not Completed: {daily['title']}", fg="red")
+        emojiLabel.config(image=sadImg)
+        emojiLabel.image = sadImg
+    print(debug_info)
 
-def readUsername():
+def refreshStatus():
+    name = username.get().strip()
+    if not name:
+        dailyLabel.config(text="Set your username (User menu)", fg="orange")
+        return
     try:
-        with open(filepath + "/userInfo.json", "r") as f:
-            data = json.load(f)
-            username.set(data.get("username", ""))
-    except (FileNotFoundError, json.JSONDecodeError):
-        username.set("")
-       
-def checkIfDone():
-    
-    try:
-        solved, daily, debug_info = check_solved(username.get())
-        if solved:
-            stopBlocker()
-            
-            dailyLabel.config(
-                text=f"✓ Completed: {daily['title']}",
-                fg="green"
-            )
-
-            emojiLabel.config(image=happyImg)
-            emojiLabel.image = happyImg
-
-
-        else:
-            dailyLabel.config(
-                text=f"✗ Not Completed: {daily['title']}",
-                fg="red"
-            )
-
-            emojiLabel.config(image=sadImg)
-            emojiLabel.image = sadImg
-
-        print(debug_info)
-
+        result = {"ok": check_solved(name)}
     except Exception as e:
-        dailyLabel.config(
-            text=f"Error: {e}",
-            fg="orange"
-        )
+        result = {"err": e}
+    applyResult(result)
 
-    # Check again in 30 seconds
-    root.after(30000, checkIfDone)
+def statusLoop():
+    refreshStatus()
+    root.after(STATUS_CHECK_INTERVAL, statusLoop)
 
-#Check if done button to force refresh
-userButton = menu.add_command(label="Refresh", command = checkIfDone)
 
+#Button to force refresh
+#userButton = menu.add_command(label="Refresh", command = refreshStatus) Doesn't actually do anything. Can be removed.
 
 def main():
     readUsername()
     if username.get() == "":
         changeUserWindow()
-    checkIfDone()
+    blockerLoop() # Starts the process blocker loop. Does NOT enable process blocking
+    statusLoop()  # Starts the daily problem status check loop
     root.mainloop()
 
 if __name__ == "__main__":
