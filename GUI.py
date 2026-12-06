@@ -65,18 +65,61 @@ blockedAppLabel = tk.Label(root, text="Blocked Applications:", font=("Arial", 16
 blockedAppList = tk.Listbox(root, activestyle = 'dotbox')
 
 #Fills blockedAppList with application names
-with open(filepath + "/process_blocklist.json", "r") as f:
-    data = json.load(f)
-processBlockList = data["blocked_processes"]
-for i in range(0, len(processBlockList)):
-    blockedAppList.insert(i, processBlockList[i])
-blockedAppList.pack()
+def populateBlockedProcessList():
+    blockedAppList.delete(0, tk.END)
+    with open(filepath + "/process_blocklist.json", "r") as f:
+        data = json.load(f)
+    processBlockList = data["blocked_processes"]
+    for i in range(0, len(processBlockList)):
+        blockedAppList.insert(i, processBlockList[i])
+    blockedAppList.pack()
+
+populateBlockedProcessList()
+
+def addDataToBlockerFile(): 
+    print("Button pressed.")
+    programName = addAppEntry.get()
+    if ".exe" in programName :
+        with open(filepath + "/process_blocklist.json", "r+", encoding="utf-8") as f:
+            data = json.load(f)
+            prcList = data["blocked_processes"]
+            prcList.append(programName)
+            jsonDat = {
+                "blocked_processes" : prcList
+            }
+            f.seek(0)
+            f.truncate(0)
+            json.dump(data, f, indent=None)
+    populateBlockedProcessList()
+
+def removeDataFromBlockerFile():
+    itemIndex = blockedAppList.curselection()
+    itemName = blockedAppList.get(itemIndex)
+    with open(filepath + "/process_blocklist.json", "r+", encoding="utf-8") as f:
+        data = json.load(f)
+        prcList = data["blocked_processes"]
+        if itemName in prcList:
+            prcList.remove(itemName)
+        jsonDat = {
+            "blocked_processes" : prcList
+        }
+        f.seek(0)
+        f.truncate(0)
+        json.dump(data, f, indent=None)
+
+    populateBlockedProcessList()
+
 
 #Buttons to add and remove applications
-removeAppButton = tk.Button(root, text="Remove").pack()
+removeAppButton = tk.Button(root, text="Remove", command=removeDataFromBlockerFile).pack()
 addAppLabel = tk.Label(root, text="Application to add:", font=("Arial", 12, "bold")).pack()
-addAppEntry = tk.Entry(root).pack()
-addAppButton = tk.Button(root, text="Add").pack()
+addAppEntry = tk.Entry(root)
+addAppEntry.pack()
+addAppButton = tk.Button(root, text="Add", command=addDataToBlockerFile).pack()
+# Temporary Debug functions. Can be deleted once I get everything working.
+blockerStart = tk.Button(root, text="Start Blocker").pack()
+blockerStop = tk.Button(root, text="Stop Blocker").pack()
+
 def readUsername():
     try:
         with open(filepath + "/userInfo.json", "r") as f:
