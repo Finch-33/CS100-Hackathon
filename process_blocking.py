@@ -12,6 +12,7 @@ def runProcessBlocking ():
     processBlockList = data["blocked_processes"]
 
 
+
     for p in psutil.process_iter(['pid', 'name']):
         if p.info['name'] in processBlockList:
             #print(f"finding process: {p.info['name']} (PID: {p.info['pid']})")

@@ -33,14 +33,35 @@ def changeUserWindow():
             text="Save",
             command=lambda: [saveUsername(), userWindow.destroy()]
         ).pack()
-    
 
+# Process blocking stuff
+blockBannedProcesses = tk.BooleanVar(value=True) # For some reason I can't comprehend, you need to do this or you can't set the boolean to true inside a function because for some reason python creates a new local variable instead of just modifying the global one!!! Why the hell does it work like that??? 
+
+def startBlocker():
+    blockBannedProcesses.set(True)
+def stopBlocker():
+    blockBannedProcesses.set(False)
+
+# Temporary Debug buttons. Can be deleted once I get everything working.
+blockerStart = tk.Button(root, text="Start Blocker", command=startBlocker).pack()
+blockerStop = tk.Button(root, text="Stop Blocker", command=stopBlocker).pack()
+
+#Process blocking loop
+def blockerLoop ():
+
+    if (blockBannedProcesses.get()):
+        runProcessBlocking()
+    print("Internal Loop")
+
+    root.after(3000, blockerLoop)
 
 #Saves username to a json file
 def saveUsername():
     with open(filepath + "/userInfo.json", "w") as f:
         json.dump({"username": username.get()}, f, indent=4)
     print(f"Saved username: {username.get()}")
+
+    blockerLoop() # Starts the process blocker loop. Does NOT enable process blocking, as that is determined by blockBannedProcesses
     checkIfDone()  # Refresh the status after saving the username
 
 #Top menu buttons
@@ -76,6 +97,7 @@ def populateBlockedProcessList():
 
 populateBlockedProcessList()
 
+#Functionality for the add and remove buttons for the blocked process list.
 def addDataToBlockerFile(): 
     print("Button pressed.")
     programName = addAppEntry.get()
@@ -106,7 +128,6 @@ def removeDataFromBlockerFile():
         f.seek(0)
         f.truncate(0)
         json.dump(data, f, indent=None)
-
     populateBlockedProcessList()
 
 
@@ -116,9 +137,8 @@ addAppLabel = tk.Label(root, text="Application to add:", font=("Arial", 12, "bol
 addAppEntry = tk.Entry(root)
 addAppEntry.pack()
 addAppButton = tk.Button(root, text="Add", command=addDataToBlockerFile).pack()
-# Temporary Debug functions. Can be deleted once I get everything working.
-blockerStart = tk.Button(root, text="Start Blocker").pack()
-blockerStop = tk.Button(root, text="Stop Blocker").pack()
+
+
 
 def readUsername():
     try:
@@ -133,6 +153,8 @@ def checkIfDone():
     try:
         solved, daily, debug_info = check_solved(username.get())
         if solved:
+            stopBlocker()
+            
             dailyLabel.config(
                 text=f"✓ Completed: {daily['title']}",
                 fg="green"
@@ -140,6 +162,7 @@ def checkIfDone():
 
             emojiLabel.config(image=happyImg)
             emojiLabel.image = happyImg
+
 
         else:
             dailyLabel.config(
